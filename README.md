@@ -27,11 +27,15 @@ Grid Computacional em Python 3.10+ (apenas biblioteca padrão) para calcular a s
 - `--master-host`: Endereço IP/host do Master (padrão: `127.0.0.1`)
 - `--master-port`: Porta TCP do Master (padrão: `5000`)
 - `--worker-id`: Identificador do Worker (padrão: `worker-<pid>-<6hex>`)
+<<<<<<< HEAD
 - `--backend`: Backend de cálculo: `cpu` ou `cuda` (padrão: `cpu`)
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
 - `--heartbeat-interval`: Intervalo de *heartbeat* em segundos (padrão: `max(0.2, lease_timeout / 3.0)`)
 - `--artificial-delay`: Atraso artificial em segundos antes de enviar `SUBMIT_RESULT`, após encerrar os *heartbeats* da tarefa (simula nó lento)
 - `--fail-after-tasks`: Encerra o worker abruptamente após concluir `N` tarefas (simula queda)
 
+<<<<<<< HEAD
 ## Backend CUDA — Fases 2 a 5
 
 Os kernels estão em `src/sieve_cuda.py`. Cada thread de inicialização trata uma posição: `i = cuda.grid(1)`, que representa o número `start + i`. As flags usam `int32`: `1` significa candidato a primo e `0` significa composto. Esse tipo permite limpar a flag com `cuda.atomic.and_` quando threads diferentes encontram o mesmo múltiplo.
@@ -62,6 +66,8 @@ python3 -m src.worker --master-host 127.0.0.1 --master-port 5056 --worker-id wor
 
 O backend CUDA requer Numba-CUDA e uma GPU CUDA disponível. Sem o argumento `--backend cuda`, o Worker não importa o módulo CUDA.
 
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
 ### Comportamento do `HEARTBEAT`
 Durante o processamento de cada bloco `[start, end]`, o worker mantém uma thread auxiliar que envia `HEARTBEAT` (`worker_id`, `task_id`, `attempt_id`) no intervalo configurado. No Master, `TaskManager.renew_lease` verifica sob `Lock` se a tarefa ainda está `IN_PROGRESS` para o mesmo `worker_id` e `attempt_id` antes do vencimento e **renova efetivamente o prazo** (`deadline_ts = time.monotonic() + lease_timeout_sec`).
 

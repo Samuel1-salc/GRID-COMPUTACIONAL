@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+<<<<<<< HEAD
 import sys
 import threading
 from queue import Empty, Queue
@@ -12,6 +13,13 @@ from unittest.mock import patch
 
 from src.master import MasterNode
 from src.protocol import LineBuffer, MessageType, decode_message, encode_message
+=======
+import threading
+import unittest
+
+from src.master import MasterNode
+from src.protocol import LineBuffer, MessageType, encode_message
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
 from src.sequential_baseline import run_sequential_baseline
 from src.task_manager import TaskState
 from src.worker import WorkerNode
@@ -178,6 +186,7 @@ class TestGridIntegration(unittest.TestCase):
         self.assertIsNone(msg)
         self.assertTrue(worker._stop_event.is_set())
 
+<<<<<<< HEAD
     def test_cuda_backend_finishes_before_worker_submits_result(self) -> None:
         backend_started = threading.Event()
         allow_backend_to_finish = threading.Event()
@@ -287,6 +296,8 @@ class TestGridIntegration(unittest.TestCase):
         finally:
             allow_backend_to_finish.set()
 
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
 
 if __name__ == "__main__":
     unittest.main()

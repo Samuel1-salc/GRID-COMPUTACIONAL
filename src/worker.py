@@ -33,11 +33,15 @@ class WorkerNode:
         artificial_delay_sec: float = 0.0,
         fail_after_tasks: int | None = None,
         verbose: bool = True,
+<<<<<<< HEAD
         backend: str = "cpu",
     ) -> None:
         if backend not in {"cpu", "cuda"}:
             raise ValueError("backend deve ser 'cpu' ou 'cuda'.")
 
+=======
+    ) -> None:
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
         self.worker_id = worker_id or f"worker-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.master_host = master_host
         self.master_port = master_port
@@ -46,7 +50,10 @@ class WorkerNode:
         self.artificial_delay_sec = artificial_delay_sec
         self.fail_after_tasks = fail_after_tasks
         self.verbose = verbose
+<<<<<<< HEAD
         self.backend = backend
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
 
         self.base_primes: list[int] = []
         self.lease_timeout_sec: float = 10.0
@@ -60,6 +67,7 @@ class WorkerNode:
         if self.verbose:
             print(f"[WORKER:{self.worker_id}] {message}", flush=True)
 
+<<<<<<< HEAD
     def _sum_primes(self, start: int, end: int) -> tuple[int, int]:
         if self.backend == "cuda":
             from src.sieve_cuda import sum_primes_in_range_cuda
@@ -67,6 +75,8 @@ class WorkerNode:
             return sum_primes_in_range_cuda(start, end, self.base_primes)
         return sum_primes_in_range(start, end, base_primes=self.base_primes)
 
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
     def _send(self, sock: socket.socket, msg_type: MessageType, **payload: Any) -> None:
         data = encode_message(msg_type, **payload)
         with self._send_lock:
@@ -136,8 +146,12 @@ class WorkerNode:
             )
             self._log(
                 f"Registrado no Master {self.master_host}:{self.master_port} | "
+<<<<<<< HEAD
                 f"base_primes={len(self.base_primes)} | backend={self.backend} | "
                 f"hb={hb_interval:.2f}s"
+=======
+                f"base_primes={len(self.base_primes)} | hb={hb_interval:.2f}s"
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
             )
 
             while not self._stop_event.is_set():
@@ -184,7 +198,13 @@ class WorkerNode:
 
                 t0 = time.perf_counter()
                 try:
+<<<<<<< HEAD
                     partial_sum, primes_count = self._sum_primes(start, end)
+=======
+                    partial_sum, primes_count = sum_primes_in_range(
+                        start, end, base_primes=self.base_primes
+                    )
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
                 finally:
                     done_event.set()
                     hb_thread.join(timeout=1.0)
@@ -233,12 +253,15 @@ def main() -> None:
     parser.add_argument("--master-port", type=int, default=5000, help="Porta do Master")
     parser.add_argument("--worker-id", default=None, help="Identificador do Worker")
     parser.add_argument(
+<<<<<<< HEAD
         "--backend",
         choices=("cpu", "cuda"),
         default="cpu",
         help="Backend de processamento (padrão: cpu)",
     )
     parser.add_argument(
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
         "--heartbeat-interval",
         type=float,
         default=None,
@@ -265,7 +288,10 @@ def main() -> None:
         heartbeat_interval_sec=args.heartbeat_interval,
         artificial_delay_sec=args.artificial_delay,
         fail_after_tasks=args.fail_after_tasks,
+<<<<<<< HEAD
         backend=args.backend,
+=======
+>>>>>>> 9228592f05e9ee550c4f2138662b3507556b6821
     )
     try:
         worker.run()

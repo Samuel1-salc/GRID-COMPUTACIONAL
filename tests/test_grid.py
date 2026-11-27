@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import socket
+import sys
 import threading
+from queue import Empty, Queue
+from types import ModuleType
 import unittest
+from unittest.mock import patch
 
 from src.master import MasterNode
-from src.protocol import LineBuffer, MessageType, encode_message
+from src.protocol import LineBuffer, MessageType, decode_message, encode_message
 from src.sequential_baseline import run_sequential_baseline
 from src.task_manager import TaskState
 from src.worker import WorkerNode
@@ -173,6 +177,115 @@ class TestGridIntegration(unittest.TestCase):
         msg = worker._recv_next(TimeoutSocket(), LineBuffer())  # type: ignore[arg-type]
         self.assertIsNone(msg)
         self.assertTrue(worker._stop_event.is_set())
+
+    def test_cuda_backend_finishes_before_worker_submits_result(self) -> None:
+        backend_started = threading.Event()
+        allow_backend_to_finish = threading.Event()
+        backend_returned = threading.Event()
+        responses: Queue[bytes] = Queue()
+        sent_messages: list[dict[str, object]] = []
+        sent_lock = threading.Lock()
+        tasks_requested = 0
+
+        def fake_cuda_sum(_start: int, _end: int, _base_primes: list[int]) -> tuple[int, int]:
+            backend_started.set()
+            allow_backend_to_finish.wait(timeout=5.0)
+            backend_returned.set()
+            return 112, 6
+
+        class FakeSocket:
+            def __enter__(self) -> "FakeSocket":
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+            def settimeout(self, _timeout: float) -> None:
+                return None
+
+            def sendall(self, data: bytes) -> None:
+                nonlocal tasks_requested
+                message = decode_message(data)
+                with sent_lock:
+                    sent_messages.append(message)
+                if message["type"] == MessageType.REGISTER.value:
+                    responses.put(encode_message(
+                        MessageType.REGISTERED,
+                        worker_id=message["worker_id"],
+                        base_primes=[2, 3, 5],
+                        lease_timeout_sec=5.0,
+                    ))
+                elif message["type"] == MessageType.GET_TASK.value:
+                    if tasks_requested == 0:
+                        tasks_requested += 1
+                        responses.put(encode_message(
+                            MessageType.TASK_ASSIGN,
+                            task_id=0,
+                            attempt_id=1,
+                            start=10,
+                            end=30,
+                            deadline_ts=9999999999.0,
+                        ))
+                    else:
+                        responses.put(encode_message(MessageType.NO_TASK, done=True))
+                elif message["type"] == MessageType.SUBMIT_RESULT.value:
+                    responses.put(encode_message(
+                        MessageType.ACK,
+                        task_id=message["task_id"],
+                        attempt_id=message["attempt_id"],
+                        accepted=True,
+                    ))
+
+            def recv(self, _size: int) -> bytes:
+                try:
+                    return responses.get(timeout=0.1)
+                except Empty as exc:
+                    raise socket.timeout() from exc
+
+        cuda_module = ModuleType("src.sieve_cuda")
+        cuda_module.sum_primes_in_range_cuda = fake_cuda_sum  # type: ignore[attr-defined]
+        fake_socket = FakeSocket()
+        worker = WorkerNode(
+            worker_id="w-cuda-sync",
+            master_host="127.0.0.1",
+            master_port=5056,
+            heartbeat_interval_sec=10.0,
+            retry_interval_sec=0.05,
+            verbose=False,
+            backend="cuda",
+        )
+        worker_thread = threading.Thread(target=worker.run, daemon=True)
+
+        try:
+            with (
+                patch.dict(sys.modules, {"src.sieve_cuda": cuda_module}),
+                patch("src.worker.socket.create_connection", return_value=fake_socket),
+            ):
+                worker_thread.start()
+                self.assertTrue(backend_started.wait(timeout=5.0))
+                with sent_lock:
+                    self.assertFalse(any(
+                        m["type"] == MessageType.SUBMIT_RESULT.value for m in sent_messages
+                    ))
+
+                allow_backend_to_finish.set()
+                worker_thread.join(timeout=5.0)
+
+            self.assertFalse(worker_thread.is_alive())
+            self.assertTrue(backend_returned.is_set())
+            submit = next(
+                message for message in sent_messages
+                if message["type"] == MessageType.SUBMIT_RESULT.value
+            )
+            self.assertEqual(submit["partial_sum"], 112)
+            self.assertEqual(submit["primes_count"], 6)
+            self.assertEqual(worker.tasks_completed, 1)
+            self.assertEqual(
+                [m["type"] for m in sent_messages if m["type"] != MessageType.HEARTBEAT.value],
+                ["REGISTER", "GET_TASK", "SUBMIT_RESULT", "GET_TASK"],
+            )
+        finally:
+            allow_backend_to_finish.set()
 
 
 if __name__ == "__main__":
